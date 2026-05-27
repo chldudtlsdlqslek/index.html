@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>무엇이 궁금하냥?</title>
+    <style>
+        /* 기본 폰트 및 배경 설정 (둥글둥글하고 귀여운 느낌) */
+        @import url('https://fonts.googleapis.com/css2?family=Gamja+Flower&display=swap');
+        
+        * {
+            box-sizing: border-box;
+            font-family: 'Gamja Flower', cursive, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #FFF9E6; /* 따뜻하고 부드러운 노란빛 배경 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            text-align: center;
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+        }
+
+        /* 페이지 전환을 위한 스타일 */
+        .page {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .page.active {
+            display: flex;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            color: #FF7F50;
+            margin-bottom: 40px;
+            text-shadow: 2px 2px 0px #FFF;
+        }
+
+        /* 마이크 버튼 스타일 */
+        .mic-btn {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            background-color: #FFB74D;
+            border: 8px solid #FFF;
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 5rem;
+            transition: transform 0.2s;
+            position: relative;
+            outline: none;
+        }
+
+        .mic-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 마이크 작동 중일 때 커지는 시각 효과 애니메이션 */
+        .mic-btn.listening {
+            animation: pulse 1.2s infinite;
+            background-color: #FF5252;
+        }
+
+        .status-text {
+            font-size: 2rem;
+            color: #795548;
+            margin-top: 30px;
+            height: 40px;
+        }
+
+        /* 결과 페이지 글자 스타일 */
+        .result-box {
+            font-size: 5rem;
+            color: #2E7D32;
+            background-color: #FFF;
+            padding: 30px 50px;
+            border-radius: 30px;
+            border: 6px dashed #A5D6A7;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+            margin-bottom: 40px;
+            word-break: break-all;
+            line-height: 1.4;
+        }
+
+        /* 다시하기 버튼 */
+        .back-btn {
+            font-size: 2.2rem;
+            padding: 15px 40px;
+            background-color: #4FC3F7;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+        }
+
+        .back-btn:hover {
+            background-color: #29B6F6;
+            transform: translateY(-3px);
+        }
+
+        /* 애니메이션 효과들 */
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.7); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 30px rgba(255, 82, 82, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 82, 82, 0); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- 첫 번째 페이지: 메인 화면 -->
+        <div id="main-page" class="page active">
+            <h1>😺 무엇이 궁금하냥?</h1>
+            <button id="mic-button" class="mic-btn">🎤</button>
+            <div id="status" class="status-text">버튼을 누르고 말해라냥!</div>
+        </div>
+
+        <!-- 두 번째 페이지: 결과 화면 -->
+        <div id="result-page" class="page">
+            <h1>😺 짠! 글자가 나왔다냥!</h1>
+            <div id="result-text" class="result-box">우리 집에 놀러와</div>
+            <button id="back-button" class="back-btn">다시 물어보기냥! 🐾</button>
+        </div>
+    </div>
+
+    <script>
+        // 크롬 및 주요 브라우저의 Web Speech API 가져오기
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        const mainPage = document.getElementById('main-page');
+        const resultPage = document.getElementById('result-page');
+        const micButton = document.getElementById('mic-button');
+        const statusText = document.getElementById('status');
+        const resultText = document.getElementById('result-text');
+        const backButton = document.getElementById('back-button');
+
+        // 효과음 생성기 (별도 파일 없이 브라우저 오디오 시스템으로 '뿅' 소리 구현)
+        function playSuccessSound() {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.type = 'sine';
+            // 6세 아이들이 좋아할 만한 경쾌하고 높은 '뿅' 소리 주파수
+            oscillator.frequency.setValueAtTime(400, audioCtx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.15);
+            
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.3);
+        }
+
+        if (!SpeechRecognition) {
+            statusText.innerText = "이 브라우저는 음성 인식을 지원하지 않는다냥... 크롬을 써라냥!";
+            micButton.style.display = "none";
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'ko-KR'; // 한국어 설정
+            recognition.interimResults = false; // 중간 결과는 제외하고 완료된 문장만 받기
+            recognition.maxAlternatives = 1;
+
+            // 마이크 버튼 클릭 이벤트
+            micButton.addEventListener('click', () => {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    // 이미 작동 중일 때 클릭 시 에러 방지
+                }
+            });
+
+            // 음성 인식 시작되었을 때 크기 움직임 효과 주기
+            recognition.onstart = () => {
+                micButton.classList.add('listening');
+                statusText.innerText = "귀를 쫑긋 세우고 듣고 있다냥! 귀여운 목소리로 말해라냥!";
+            };
+
+            // 음성 인식 종료 시 애니메이션 제거
+            recognition.onend = () => {
+                micButton.classList.remove('listening');
+            };
+
+            // 음성이 정상적으로 인식되었을 때 결과 처리
+            recognition.onresult = (event) => {
+                const speechResult = event.results[0][0].transcript;
+                
+                // 효과음 재생
+                playSuccessSound();
+
+                // 결과 페이지에 글자 띄우기
+                resultText.innerText = speechResult;
+
+                // 페이지 전환 (메인 숨기고 결과 띄우기)
+                mainPage.classList.remove('active');
+                resultPage.classList.add('active');
+            };
+
+            // 에러 발생 시 처리
+            recognition.onerror = (event) => {
+                micButton.classList.remove('listening');
+                if(event.error === 'no-speech') {
+                    statusText.innerText = "목소리가 들리지 않았다냥! 다시 버튼을 누르고 말해라냥!";
+                } else {
+                    statusText.innerText = "앗, 잘 못 들었다냥! 다시 한번 말해라냥!";
+                }
+            };
+        }
+
+        // 다시 물어보기 버튼 클릭 시 메인 화면으로 복귀
+        backButton.addEventListener('click', () => {
+            statusText.innerText = "버튼을 누르고 또 말해라냥!";
+            resultPage.classList.remove('active');
+            mainPage.classList.add('active');
+        });
+    </script>
+</body>
+</html>
